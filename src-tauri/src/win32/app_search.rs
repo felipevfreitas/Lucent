@@ -686,6 +686,17 @@ pub fn open_path(path: &str) -> Result<(), String> {
     }
 }
 
+/// The index's display name for a launch target, if it lists it.
+pub fn name_of(path: &str) -> Option<String> {
+    index().iter().find(|e| e.hit.path.eq_ignore_ascii_case(path)).map(|e| e.hit.name.clone())
+}
+
+/// The launch target the index lists under this display name (exact, case ignored).
+pub fn path_named(name: &str) -> Option<String> {
+    let wanted = fold(name);
+    index().iter().find(|e| e.name_f == wanted).map(|e| e.hit.path.clone())
+}
+
 /// True when `path` is something the index produced (the launcher only launches those).
 pub fn is_indexed(path: &str) -> bool {
     let wanted = path.to_ascii_lowercase();

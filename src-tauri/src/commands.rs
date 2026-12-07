@@ -20,6 +20,7 @@ use crate::win32::clipboard;
 use crate::win32::apps_enum::{self, AppEntry};
 use crate::win32::audio::{self, AppAudio, AudioState};
 use crate::win32::liner;
+use crate::win32::start_pins;
 use crate::win32::tray_icons::{self, TrayIcon};
 use crate::win32::media_smtc::{self, MediaCommand, MediaState};
 use crate::win32::taskbar::{self, TaskbarMode};
@@ -351,6 +352,72 @@ pub fn unpin_app(state: State<'_, AppState>, target: String) -> Result<(), Strin
     let mut pins = apps_enum::pins();
     pins.retain(|p| p.target != target);
     save_pins(&state, pins)
+}
+
+// Lucent Start pins (win32::start_pins): their own list, apart from the dock pins.
+
+static START_PINS_LOCK: once_cell::sync::Lazy<parking_lot::Mutex<()>> = once_cell::sync::Lazy::new(|| parking_lot::Mutex::new(()));
+
+fn load_start_pins(state: &AppState) -> Option<Vec<start_pins::StartPin>> {
+    state.db.kv_get(start_pins::KV_PINS).and_then(|j| serde_json::from_str(&j).ok())
+}
+
+fn save_start_pins(state: &AppState, pins: &[start_pins::StartPin]) -> Result<(), String> {
+    let json = serde_json::to_string(pins).map_err(|e| e.to_string())?;
+    state.db.kv_set(start_pins::KV_PINS, &json).map_err(|e| e.to_string())
+}
+
+/// The saved list, at once (empty before the first sync).
+#[tauri::command]
+pub fn list_start_pins(state: State<'_, AppState>) -> Vec<start_pins::StartPin> {
+    load_start_pins(&state).unwrap_or_default()
+}
+
+/// Takes in the changes made to Windows' own Start pins since the last sync, then returns the list.
+#[tauri::command]
+pub async fn sync_start_pins(app: AppHandle) -> Result<Vec<start_pins::StartPin>, String> {
+    blocking(move || {
+        let state = app.state::<AppState>();
+        let Some(native) = start_pins::native_pins() else {
+            // Windows' layout cannot be read (Windows 10): a first list starts from the dock pins.
+            if let Some(pins) = load_start_pins(&state) {
+                return Ok(pins);
+            }
+            let _guard = START_PINS_LOCK.lock();
+            let pins: Vec<start_pins::StartPin> = apps_enum::pins().into_iter().map(|p| start_pins::StartPin { path: p.target, name: p.name }).collect();
+            save_start_pins(&state, &pins)?;
+            return Ok(pins);
+        };
+        let _guard = START_PINS_LOCK.lock();
+        let last: Option<Vec<String>> = state.db.kv_get(start_pins::KV_NATIVE).and_then(|j| serde_json::from_str(&j).ok());
+        let current = load_start_pins(&state);
+        let pins = start_pins::merge(current.clone().unwrap_or_default(), last.as_deref(), &native, start_pins::name_of);
+        if current.as_ref() != Some(&pins) {
+            save_start_pins(&state, &pins)?;
+        }
+        if last.as_ref() != Some(&native) {
+            let json = serde_json::to_string(&native).map_err(|e| e.to_string())?;
+            state.db.kv_set(start_pins::KV_NATIVE, &json).map_err(|e| e.to_string())?;
+        }
+        Ok(pins)
+    })
+    .await
+}
+
+#[tauri::command]
+pub fn pin_to_start(state: State<'_, AppState>, path: String, name: String) -> Result<Vec<start_pins::StartPin>, String> {
+    let _guard = START_PINS_LOCK.lock();
+    let pins = start_pins::pin(load_start_pins(&state).unwrap_or_default(), path, name);
+    save_start_pins(&state, &pins)?;
+    Ok(pins)
+}
+
+#[tauri::command]
+pub fn unpin_from_start(state: State<'_, AppState>, path: String) -> Result<Vec<start_pins::StartPin>, String> {
+    let _guard = START_PINS_LOCK.lock();
+    let pins = start_pins::unpin(load_start_pins(&state).unwrap_or_default(), &path);
+    save_start_pins(&state, &pins)?;
+    Ok(pins)
 }
 
 #[tauri::command]

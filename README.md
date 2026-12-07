@@ -68,6 +68,7 @@ An unsigned NSIS installer is sometimes flagged by one or two antivirus heuristi
 | `SendInput` | Ctrl+V to paste a clipboard item back, media keys, Windows key. | On a user click |
 | `AddClipboardFormatListener` | Clipboard history. Copies from password managers are ignored. | Only with the Clipboard widget |
 | Registry `NotifyIconSettings` / `TrayNotify\IconStreams` | List the hidden notification-area icons. | When the ^ chevron opens |
+| Hidden `powershell.exe -Command Export-StartLayout` | Read Windows' own Start pins, so « Pin to Start » from Explorer also pins to the Lucent Start menu. Read only: Windows lets no app but Explorer change them. | When the Start menu opens, at most every 4 s |
 | SetupAPI, `DeviceIoControl` (disk number), `CM_Request_Device_EjectW` | List USB sticks and drives, "Safely remove hardware". Nothing is forced: a drive in use is refused. | Only with the Eject USB widget |
 
 Lucent never reads or writes another process's memory, injects no code and creates no remote threads. Network: GitHub Releases (updates) and the services you configure (Open-Meteo weather by default). No telemetry.

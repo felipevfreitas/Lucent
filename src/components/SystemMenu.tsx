@@ -20,6 +20,8 @@ import {
   Keyboard,
   Laptop,
   Mouse,
+  Pin,
+  PinOff,
   Plus,
   RefreshCw,
   ScreenShare,
@@ -57,7 +59,7 @@ import { EXTENSIONS, StillFrame, mayAnimate } from "../widgets/MediaFrameWidget"
 import { useHub } from "../engine/DataHub";
 import { clamp } from "../lib/format";
 import { APP_ICON_THEMES, appCapsuleUrl, appIconUrl, ICON_TILE_BACKGROUND, THEMES } from "../engine/ThemeEngine";
-import type { AppHit, BtDevice, ThemeId, WifiNetwork } from "../types/lucent";
+import type { AppHit, BtDevice, StartPin, ThemeId, WifiNetwork } from "../types/lucent";
 
 /** Icons share one stroke weight across the button and the menu. */
 const STROKE = 1.75;
@@ -475,7 +477,7 @@ function SystemMenuBody({ onClose }: { onClose: () => void }) {
   const [powerMenu, setPowerMenu] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<AppHit[]>([]);
-  const [pinned, setPinned] = useState<{ name: string; path: string; iconKey: string }[]>([]);
+  const [pinned, setPinned] = useState<StartPin[]>([]);
   const [userName, setUserName] = useState("");
   const [cellMenu, setCellMenu] = useState<{ x: number; y: number; path: string; name: string } | null>(null);
   const firstRef = useRef<HTMLDivElement | null>(null);
@@ -488,12 +490,18 @@ function SystemMenuBody({ onClose }: { onClose: () => void }) {
   }, [view]);
 
   useEffect(() => {
-    // Pins in their saved order (the dock lists them first), at most two rows.
+    // Start pins, apart from the dock pins: the saved list at once, then with Windows' own « Pin to Start » changes.
+    let alive = true;
     void ipc
-      .listApps()
-      .then((apps) => setPinned(apps.flatMap((a) => (a.pinnedPath ? [{ name: a.name, path: a.pinnedPath, iconKey: a.iconKey }] : [])).slice(0, PINNED_MAX)))
+      .listStartPins()
+      .then((pins) => alive && setPinned(pins))
+      .then(() => ipc.syncStartPins())
+      .then((pins) => alive && pins && setPinned(pins))
       .catch(() => undefined);
     void ipc.userDisplayName().then(setUserName).catch(() => undefined);
+    return () => {
+      alive = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -641,10 +649,10 @@ function SystemMenuBody({ onClose }: { onClose: () => void }) {
       <div className="flex items-baseline px-2 pb-1 pt-4">
         <span className="flex-1 text-[13px] font-semibold">{hits ? t("sysmenu.results") : t("sysmenu.pinned")}</span>
       </div>
-      <div className="grid min-h-[150px] grid-cols-6 content-start gap-1" role="list">
+      <div className={`grid min-h-[150px] grid-cols-6 content-start gap-1 ${hits ? "" : "max-h-[166px] overflow-y-auto"}`} role="list">
         {hits
           ? hits.slice(0, PINNED_MAX).map((hit, i) => <AppCell key={hit.path} testId="sysmenu-hit" name={hit.name} iconKey={hit.path} active={i === 0} {...cellProps(hit.path, hit.name)} />)
-          : pinned.map((app) => <AppCell key={app.path} testId="sysmenu-pin" name={app.name} iconKey={app.iconKey} {...cellProps(app.path, app.name)} />)}
+          : pinned.map((app) => <AppCell key={app.path} testId="sysmenu-pin" name={app.name} iconKey={app.path} {...cellProps(app.path, app.name)} />)}
         {(hits ? hits.length === 0 : pinned.length === 0) && (
           <div className="col-span-6 px-2 py-6 text-center text-[12px] lb-muted">{hits ? t("search.noResults") : t("sysmenu.noPins")}</div>
         )}
@@ -656,6 +664,9 @@ function SystemMenuBody({ onClose }: { onClose: () => void }) {
           preferUp={false}
           onClose={() => setCellMenu(null)}
           items={[
+            pinned.some((p) => p.path.toLowerCase() === cellMenu.path.toLowerCase())
+              ? { id: "unpin-start", label: t("sysmenu.unpinStart"), icon: PinOff, onSelect: () => void ipc.unpinFromStart(cellMenu.path).then(setPinned, (e) => void ipc.pushToast({ id: "start-pin", kind: "system", title: errorMessage(e) })) }
+              : { id: "pin-start", label: t("sysmenu.pinStart"), icon: Pin, onSelect: () => void ipc.pinToStart(cellMenu.path, cellMenu.name).then(setPinned, (e) => void ipc.pushToast({ id: "start-pin", kind: "system", title: errorMessage(e) })) },
             { id: "admin", label: t("apps.runAsAdmin"), icon: ShieldCheck, disabled: !canElevate(cellMenu.path), onSelect: () => launch(cellMenu.path, true) },
             uninstallItem(cellMenu.path, cellMenu.name, (message) => void ipc.pushToast({ id: `uninstall-${cellMenu.path}`, kind: "system", title: message }), onClose),
           ]}

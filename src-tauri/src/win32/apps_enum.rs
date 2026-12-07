@@ -342,7 +342,7 @@ pub(crate) fn enumerate_windows() -> Vec<RawWindow> {
 static START_NAMES: Lazy<Mutex<LruCache<String>>> = Lazy::new(|| Mutex::new(LruCache::new(32)));
 
 /// Start's name for an AUMID (`Chrome._crx_<id>` -> "TikTok"), None when Start has no such app. Cached, misses too.
-fn start_name(aumid: &str) -> Option<String> {
+pub(crate) fn start_name(aumid: &str) -> Option<String> {
     if let Some(hit) = START_NAMES.lock().get(aumid) {
         return Some(hit).filter(|n| !n.is_empty());
     }

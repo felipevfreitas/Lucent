@@ -545,6 +545,13 @@ export interface AppHit {
   folder: string | null;
 }
 
+/** One app of the Lucent Start menu's « Pinned » grid. */
+export interface StartPin {
+  /** Launch target (.lnk / .exe / `shell:AppsFolder\<AUMID>`), also the icon key. */
+  path: string;
+  name: string;
+}
+
 export interface AccountStatus {
   provider: "claude" | "chatgpt" | "gemini";
   connected: boolean;
