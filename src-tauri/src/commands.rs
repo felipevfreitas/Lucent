@@ -412,6 +412,15 @@ pub fn pin_to_start(state: State<'_, AppState>, path: String, name: String) -> R
     Ok(pins)
 }
 
+/// A drag in the Start grid: the pins in their new order.
+#[tauri::command]
+pub fn reorder_start_pins(state: State<'_, AppState>, paths: Vec<String>) -> Result<Vec<start_pins::StartPin>, String> {
+    let _guard = START_PINS_LOCK.lock();
+    let pins = start_pins::reorder(load_start_pins(&state).unwrap_or_default(), &paths);
+    save_start_pins(&state, &pins)?;
+    Ok(pins)
+}
+
 #[tauri::command]
 pub fn unpin_from_start(state: State<'_, AppState>, path: String) -> Result<Vec<start_pins::StartPin>, String> {
     let _guard = START_PINS_LOCK.lock();

@@ -211,6 +211,7 @@ pub fn run() {
             commands::sync_start_pins,
             commands::pin_to_start,
             commands::unpin_from_start,
+            commands::reorder_start_pins,
             commands::pick_program,
             commands::shelf_drag,
             commands::get_app_icon,

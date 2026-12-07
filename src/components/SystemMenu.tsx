@@ -114,16 +114,40 @@ export function BrandGlyph() {
 }
 
 /** One app in the « Épinglé » grid / search results: icon over a two-line-max name, like Start. */
-function AppCell({ name, iconKey, onClick, onContextMenu, active, testId }: { name: string; iconKey: string; onClick: (e: React.MouseEvent) => void; onContextMenu: (e: React.MouseEvent) => void; active?: boolean; testId: string }) {
+function AppCell(props: {
+  name: string;
+  iconKey: string;
+  onClick: (e: React.MouseEvent) => void;
+  onContextMenu: (e: React.MouseEvent) => void;
+  active?: boolean;
+  testId: string;
+  /** Pinned cells: drag to reorder (`data-pin-path` is the drop target lookup). */
+  pinPath?: string;
+  dragging?: boolean;
+  onPointerDown?: (e: ReactPointerEvent<HTMLButtonElement>) => void;
+  onPointerMove?: (e: ReactPointerEvent<HTMLButtonElement>) => void;
+  onPointerUp?: (e: ReactPointerEvent<HTMLButtonElement>) => void;
+}) {
+  const { name, iconKey, onClick, onContextMenu, active, testId, pinPath, dragging, onPointerDown, onPointerMove, onPointerUp } = props;
   return (
     <button
       data-testid={testId}
       data-active={active || undefined}
+      data-pin-path={pinPath}
       title={name}
       className="lb-row lb-focus flex min-w-0 flex-col items-center gap-1.5 border-none bg-transparent px-1 pb-1.5 pt-2.5"
-      style={{ borderRadius: INNER, color: "var(--lb-text)" }}
+      style={{
+        borderRadius: INNER,
+        color: "var(--lb-text)",
+        touchAction: pinPath ? "none" : undefined,
+        ...(dragging ? { opacity: 0.75, scale: "1.08", background: "rgb(255 255 255 / 0.1)", zIndex: 1 } : null),
+      }}
       onClick={onClick}
       onContextMenu={onContextMenu}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
     >
       <AppIcon iconKey={iconKey} size={30} />
       <span className="line-clamp-2 w-full text-center text-[11px] leading-tight">{name}</span>
@@ -483,6 +507,63 @@ function SystemMenuBody({ onClose }: { onClose: () => void }) {
   const firstRef = useRef<HTMLDivElement | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
 
+  // Drag a pinned app onto another slot to reorder; the order is saved on release.
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const pinnedRef = useRef(pinned);
+  pinnedRef.current = pinned;
+  const press = useRef<{ x: number; y: number; path: string; started: boolean } | null>(null);
+  const swallowClick = useRef(false);
+  const [dragPath, setDragPath] = useState<string | null>(null);
+  const endPinDrag = () => {
+    const p = press.current;
+    press.current = null;
+    if (!p?.started) return;
+    swallowClick.current = true;
+    window.setTimeout(() => (swallowClick.current = false), 400);
+    setDragPath(null);
+    void ipc
+      .reorderStartPins(pinnedRef.current.map((x) => x.path))
+      .then(setPinned)
+      .catch((e) => void ipc.pushToast({ id: "start-pin", kind: "system", title: errorMessage(e) }));
+  };
+  const pinDrag = (path: string) => ({
+    onPointerDown: (e: ReactPointerEvent<HTMLButtonElement>) => {
+      if (e.button !== 0) return;
+      if (press.current?.started) endPinDrag();
+      press.current = { x: e.clientX, y: e.clientY, path, started: false };
+    },
+    onPointerMove: (e: ReactPointerEvent<HTMLButtonElement>) => {
+      const p = press.current;
+      if (!p) return;
+      if ((e.buttons & 1) === 0) return void endPinDrag();
+      if (!p.started) {
+        if (Math.hypot(e.clientX - p.x, e.clientY - p.y) <= 6) return;
+        p.started = true;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        setDragPath(p.path);
+      }
+      // Near the top or bottom edge of the grid, scroll it so hidden rows can be reached.
+      const grid = gridRef.current;
+      if (grid) {
+        const r = grid.getBoundingClientRect();
+        if (e.clientY < r.top + 24) grid.scrollTop -= 8;
+        else if (e.clientY > r.bottom - 24) grid.scrollTop += 8;
+      }
+      const over = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-pin-path]")?.dataset.pinPath;
+      if (!over || over === p.path) return;
+      setPinned((list) => {
+        const from = list.findIndex((x) => x.path === p.path);
+        const to = list.findIndex((x) => x.path === over);
+        if (from < 0 || to < 0) return list;
+        const next = list.slice();
+        const [moved] = next.splice(from, 1);
+        next.splice(to, 0, moved);
+        return next;
+      });
+    },
+    onPointerUp: () => endPinDrag(),
+  });
+
   useEffect(() => {
     // Start opens with the caret in the search box; the native-options list focuses its first row.
     if (view === "main") searchRef.current?.focus({ preventScroll: true });
@@ -612,7 +693,11 @@ function SystemMenuBody({ onClose }: { onClose: () => void }) {
   };
   const hits = query.trim() ? results : null;
   const cellProps = (path: string, name: string) => ({
-    onClick: (e: React.MouseEvent) => launch(path, e.ctrlKey && e.shiftKey),
+    onClick: (e: React.MouseEvent) => {
+      // The click that ends a drag does not launch.
+      if (swallowClick.current) return void (swallowClick.current = false);
+      launch(path, e.ctrlKey && e.shiftKey);
+    },
     onContextMenu: (e: React.MouseEvent) => {
       e.preventDefault();
       e.stopPropagation();
@@ -649,10 +734,12 @@ function SystemMenuBody({ onClose }: { onClose: () => void }) {
       <div className="flex items-baseline px-2 pb-1 pt-4">
         <span className="flex-1 text-[13px] font-semibold">{hits ? t("sysmenu.results") : t("sysmenu.pinned")}</span>
       </div>
-      <div className={`grid min-h-[150px] grid-cols-6 content-start gap-1 ${hits ? "" : "max-h-[166px] overflow-y-auto"}`} role="list">
+      <div ref={gridRef} className={`grid min-h-[150px] grid-cols-6 content-start gap-1 ${hits ? "" : "max-h-[166px] overflow-y-auto"}`} role="list">
         {hits
           ? hits.slice(0, PINNED_MAX).map((hit, i) => <AppCell key={hit.path} testId="sysmenu-hit" name={hit.name} iconKey={hit.path} active={i === 0} {...cellProps(hit.path, hit.name)} />)
-          : pinned.map((app) => <AppCell key={app.path} testId="sysmenu-pin" name={app.name} iconKey={app.path} {...cellProps(app.path, app.name)} />)}
+          : pinned.map((app) => (
+              <AppCell key={app.path} testId="sysmenu-pin" name={app.name} iconKey={app.path} pinPath={app.path} dragging={dragPath === app.path} {...cellProps(app.path, app.name)} {...pinDrag(app.path)} />
+            ))}
         {(hits ? hits.length === 0 : pinned.length === 0) && (
           <div className="col-span-6 px-2 py-6 text-center text-[12px] lb-muted">{hits ? t("search.noResults") : t("sysmenu.noPins")}</div>
         )}

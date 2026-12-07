@@ -163,6 +163,15 @@ pub fn unpin(mut pins: Vec<StartPin>, path: &str) -> Vec<StartPin> {
     pins
 }
 
+/// Puts the pins in the order of `paths` (a drag in the Start grid). Pins `paths` leaves out keep their
+/// order after the others; paths that are not pinned are ignored.
+pub fn reorder(pins: Vec<StartPin>, paths: &[String]) -> Vec<StartPin> {
+    let (mut listed, rest): (Vec<StartPin>, Vec<StartPin>) = pins.into_iter().partition(|p| paths.iter().any(|x| same(x, &p.path)));
+    listed.sort_by_key(|p| paths.iter().position(|x| same(x, &p.path)));
+    listed.extend(rest);
+    listed
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -193,6 +202,12 @@ mod tests {
         // Lucent: x (pinned in Lucent), a. Windows had a, b (b unpinned in Lucent); now a removed, c added.
         let got = merge(vec![p("x"), p("a")], Some(&s(&["a", "b"])), &s(&["B", "c"]), |x| x.into());
         assert_eq!(got, vec![p("x"), p("c")]);
+    }
+
+    #[test]
+    fn reorder_follows_the_given_paths_and_keeps_the_rest() {
+        let got = reorder(vec![p("a"), p("b"), p("c"), p("d")], &s(&["C", "a", "zz", "b"]));
+        assert_eq!(got, vec![p("c"), p("a"), p("b"), p("d")]);
     }
 
     #[test]

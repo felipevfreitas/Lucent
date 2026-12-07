@@ -126,6 +126,7 @@ export const ipc = {
   syncStartPins: () => invoke<StartPin[]>("sync_start_pins"),
   pinToStart: (path: string, name: string) => invoke<StartPin[]>("pin_to_start", { path, name }),
   unpinFromStart: (path: string) => invoke<StartPin[]>("unpin_from_start", { path }),
+  reorderStartPins: (paths: string[]) => invoke<StartPin[]>("reorder_start_pins", { paths }),
   pickProgram: () => invoke<string | null>("pick_program"),
   shelfDrag: (path: string) => invoke<void>("shelf_drag", { path }),
   openTarget: (target: string) => invoke<void>("open_target", { target }),
