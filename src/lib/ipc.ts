@@ -3,6 +3,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { emit, listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
+  HubHistory,
+  HubState,
   UsbDrive,
   AccountStatus,
   AppEntry,
@@ -201,6 +203,10 @@ export const ipc = {
   clearDoneTodos: (list: string) => invoke<Todo[]>("clear_done_todos", { list }),
   usbDrives: () => invoke<UsbDrive[]>("usb_drives"),
   usbEject: (id: string) => invoke<void>("usb_eject", { id }),
+  batteryhubState: () => invoke<HubState>("batteryhub_state"),
+  batteryhubOpen: (key: string) => invoke<void>("batteryhub_open", { key }),
+  batteryhubHistory: (key: string) => invoke<HubHistory>("batteryhub_history", { key }),
+  batteryhubLaunch: () => invoke<void>("batteryhub_launch"),
   /** Raw bytes over IPC (no JSON number array); returns the stored file name. */
   mediaFrameSave: (bytes: Uint8Array, ext: string, replace: string | null) =>
     invoke<string>("media_frame_save", bytes, { headers: { "x-ext": ext, "x-replace": replace ?? "" } }),

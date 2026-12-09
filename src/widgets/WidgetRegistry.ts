@@ -10,6 +10,7 @@ import {
   FileClock,
   GanttChart,
   Mic,
+  Mouse,
   Sunrise,
   ListOrdered,
   Clock,
@@ -89,6 +90,7 @@ import { MicrophoneWidget, RecentFilesWidget } from "./ActivityWidgets";
 import { DayTimelineWidget, SunWidget } from "./DayWidgets";
 import { MediaFrameWidget } from "./MediaFrameWidget";
 import { UsbEjectWidget } from "./UsbEjectWidget";
+import { BatteryHubWidget } from "./BatteryHubWidget";
 import { DesktopsWidget, ShelfWidget } from "./WorkspaceWidgets";
 
 const S1: Span[] = ["1x1"];
@@ -118,6 +120,7 @@ const CAPABILITIES: Record<string, Capability[]> = {
   battery: ["system:power"],
   "hidden-tray": ["system:windows"],
   usb: ["system:devices"],
+  batteryhub: ["system:devices"],
   brightness: ["system:display"],
   volume: ["system:audio"],
   search: ["system:windows", "fs:read", "clipboard:read", "system:power"],
@@ -178,6 +181,7 @@ const BASE_WIDGETS: Omit<WidgetDefinition, "capabilities">[] = [
   { id: "storage", name: "Free Storage", description: "Free space on the system drive", category: "System", sizes: S12, defaultSize: "1x1", icon: HardDrive, keywords: ["disk", "space", "drive"], component: StorageWidget },
   { id: "hidden-tray", name: "Hidden Icons", description: "The ^ chevron: background tray apps (Riot, Discord, AMD…) in a popup", category: "System", sizes: ["auto"], defaultSize: "auto", icon: ChevronUp, keywords: ["tray", "notification area", "systray", "background", "icônes cachées", "zone de notification", "riot", "discord"], component: HiddenTrayButton },
   { id: "usb", name: "USB Eject", description: "Removable and external drives with one-click safe removal", category: "System", sizes: ["auto"], defaultSize: "auto", icon: Usb, keywords: ["usb", "eject", "éjecter", "clé", "drive", "safely remove", "retirer"], component: UsbEjectWidget },
+  { id: "batteryhub", name: "BatteryHub", description: "Wireless mouse, headset and controller battery from BatteryHub; click a device for its dashboard", category: "System", sizes: ["auto"], defaultSize: "auto", icon: Mouse, keywords: ["batteryhub", "mouse", "headset", "controller", "wireless", "bateria", "mouse sem fio", "fone", "logitech"], component: BatteryHubWidget },
   { id: "brightness", name: "Brightness", description: "Screen brightness: laptop panel and DDC/CI monitors", category: "System", sizes: S12, defaultSize: "1x1", icon: SunMedium, keywords: ["luminosité", "écran", "display", "monitor", "ddc", "backlight"], component: BrightnessWidget },
   { id: "volume", name: "Volume", description: "System volume, mute and output device", category: "System", sizes: S12, defaultSize: "1x1", icon: Volume2, keywords: ["sound", "audio", "speaker", "mute", "son", "haut-parleur", "sourdine"], component: VolumeWidget },
   { id: "keyboard", name: "Keyboard Layout", description: "Active input language (ENG / FRA)", category: "System", sizes: S1, defaultSize: "1x1", icon: Keyboard, keywords: ["language", "input", "ime"], component: KeyboardLayoutWidget },

@@ -638,6 +638,41 @@ export interface SunTimes {
 }
 
 /** A removable or external USB drive (`usb_drives`); `id` is the device to eject. */
+/** A device read by BatteryHub (`batteryhub_state`). */
+export interface HubDevice {
+  key: string;
+  name: string;
+  kind: string;
+  percent: number;
+  via: string;
+  detail: string;
+  charging: boolean;
+  full: boolean;
+  asleep: boolean;
+  connected: boolean;
+  measuredAt: number | null;
+}
+
+export interface HubPoint {
+  t: number;
+  level: number;
+  charging: boolean;
+  start: boolean;
+}
+
+/** `batteryhub_history`: readings of the last 12 hours and the measured rates (% per hour). */
+export interface HubHistory {
+  points: HubPoint[];
+  dischargeRate: number | null;
+  chargeRate: number | null;
+}
+
+export interface HubState {
+  installed: boolean;
+  running: boolean;
+  devices: HubDevice[];
+}
+
 export interface UsbDrive {
   id: string;
   letter: string;

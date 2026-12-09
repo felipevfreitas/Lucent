@@ -1245,6 +1245,26 @@ pub async fn usb_drives() -> Result<Vec<crate::win32::usb::UsbDrive>, String> {
 }
 
 #[tauri::command]
+pub async fn batteryhub_state() -> Result<crate::win32::batteryhub::HubState, String> {
+    blocking(|| Ok(crate::win32::batteryhub::state())).await
+}
+
+#[tauri::command]
+pub async fn batteryhub_open(key: String) -> Result<(), String> {
+    blocking(move || crate::win32::batteryhub::open_dashboard(&key)).await
+}
+
+#[tauri::command]
+pub async fn batteryhub_history(key: String) -> Result<crate::win32::batteryhub::HubHistory, String> {
+    blocking(move || Ok(crate::win32::batteryhub::history(&key, 12))).await
+}
+
+#[tauri::command]
+pub async fn batteryhub_launch()-> Result<(), String> {
+    blocking(crate::win32::batteryhub::launch).await
+}
+
+#[tauri::command]
 pub async fn usb_eject(id: String) -> Result<(), String> {
     blocking(move || crate::win32::usb::eject(&id)).await
 }

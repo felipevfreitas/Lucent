@@ -1,6 +1,7 @@
 pub mod app_search;
 pub mod appbar;
 pub mod bluetooth;
+pub mod batteryhub;
 pub mod brightness;
 pub mod desktop_icons;
 pub mod desktops;
